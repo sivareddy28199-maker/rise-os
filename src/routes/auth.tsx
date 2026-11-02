@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,25 +42,21 @@ function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
-          email, password, options: { emailRedirectTo: window.location.origin + "/home", data: { name } },
-        });
+        const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name } } });
         if (error) throw error;
-        setSent(true);
+        if (!data.session) {
+          const r = await supabase.auth.signInWithPassword({ email, password });
+          if (r.error) throw r.error;
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
     } catch (err) {
-      toast.error(err instanceof Error && /invalid/i.test(err.message) ? "Incorrect email or password." : err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      toast.error(err instanceof Error && /already registered/i.test(err.message) ? "An account with this email already exists. Please log in." : err instanceof Error && /invalid/i.test(err.message) ? "Incorrect email or password." : err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
-  }
-
-  async function google() {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
-    if (r.error) toast.error("Google sign-in didn't work. Please try again.");
   }
 
   return (
@@ -77,9 +72,7 @@ function AuthPage() {
           <>
             <h1 className="text-xl font-bold">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{mode === "login" ? "Log in to continue preparing." : "Start your SSC CGL preparation."}</p>
-            <Button variant="outline" className="mt-5 h-11 w-full" onClick={google}>Continue with Google</Button>
-            <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-            <form onSubmit={submit} className="space-y-3">
+            <form onSubmit={submit} className="mt-5 space-y-3">
               {mode === "signup" && (
                 <div className="space-y-1.5"><Label htmlFor="name">Name</Label><Input id="name" required value={name} onChange={(e) => setName(e.target.value)} className="h-11" /></div>
               )}
