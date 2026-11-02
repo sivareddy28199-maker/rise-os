@@ -34,7 +34,7 @@ export const validTime = (s: string | null | undefined) => (s && /^([01]\d|2[0-3
 const like = (s: string) => `%${s.trim().replace(/[%_,()]/g, " ")}%`;
 
 const obj = <T,>(properties: Record<string, unknown>) =>
-  jsonSchema<T>({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+  jsonSchema<T>({ type: "object", properties: properties as never, required: Object.keys(properties), additionalProperties: false });
 const S = { type: "string" }, NS = { type: ["string", "null"] }, NN = { type: ["number", "null"] };
 
 function buildTools(db: DB, actions: MaxAction[]) {

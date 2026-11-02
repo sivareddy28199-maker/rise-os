@@ -48,7 +48,7 @@ export type Attempt = {
 export const quizApi = {
   start: async (p: { mode: QuizMode; subject?: string | undefined; topic?: string | undefined; difficulty?: string | undefined; count?: number | undefined }) => {
     const data = await must(supabase.rpc("start_quiz", {
-      p_type: p.mode, p_subject: p.subject ?? undefined, p_topic: p.topic ?? undefined, p_difficulty: p.difficulty ?? undefined, p_count: p.count ?? 10,
+      p_type: p.mode, p_count: p.count ?? 10, ...(p.subject ? { p_subject: p.subject } : {}), ...(p.topic ? { p_topic: p.topic } : {}), ...(p.difficulty ? { p_difficulty: p.difficulty } : {}),
     }));
     return data as unknown as QuizPayload;
   },

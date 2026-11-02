@@ -42,7 +42,7 @@ function Home() {
         <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs font-medium"><CalendarDays className="size-3.5 text-muted-foreground" aria-hidden />{todayLabel()}</span>
       </div>
 
-      <Link to={next ? "/routines" : "/quiz"} search={next ? undefined : rec.topic_id ? { mode: "practice", topic: rec.topic_id, count: 15 } : { mode: "daily" }}
+      <Link to={next ? "/routines" : "/quiz"} search={(next ? {} : rec.topic_id ? { mode: "practice", topic: rec.topic_id, count: 15 } : { mode: "daily" }) as never}
         className="flex items-center gap-3 rounded-2xl p-4 text-primary-foreground shadow-[0_12px_28px_-14px_var(--tone-violet)]" style={{ background: "var(--gradient-focus)" }}>
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-foreground/20"><Target className="size-6" aria-hidden /></span>
         <div className="min-w-0 flex-1">

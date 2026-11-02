@@ -71,7 +71,7 @@ export function NotesSheet({ open, onOpenChange, topics }: { open: boolean; onOp
           <form className="space-y-3" onSubmit={(e) => {
             e.preventDefault();
             const t = topics.find((x) => x.id === edit.topic_id);
-            save.mutate({ id: edit.id, title: edit.title ?? "", content: edit.content ?? "", topic_id: t?.id ?? null, subject_id: t?.subject_id ?? null }, { onSuccess: done });
+            save.mutate({ ...(edit.id ? { id: edit.id } : {}), title: edit.title ?? "", content: edit.content ?? "", topic_id: t?.id ?? null, subject_id: t?.subject_id ?? null }, { onSuccess: done });
           }}>
             <div className="space-y-1.5"><Label htmlFor="n-title">Title</Label><Input id="n-title" required maxLength={200} value={edit.title ?? ""} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></div>
             <div className="space-y-1.5"><Label htmlFor="n-topic">Topic (optional)</Label>
