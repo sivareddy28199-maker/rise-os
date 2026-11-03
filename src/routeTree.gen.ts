@@ -29,6 +29,7 @@ import { Route as AuthenticatedProgressRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedQuizRouteImport } from './routes/_authenticated/quiz'
 import { Route as AuthenticatedRoutinesRouteImport } from './routes/_authenticated/routines'
 import { Route as AuthenticatedTestsRouteImport } from './routes/_authenticated/tests'
+import { Route as ApiPublicJobsDailyContentRouteImport } from './routes/api/public/jobs/daily-content'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -130,6 +131,12 @@ const AuthenticatedTestsRoute = AuthenticatedTestsRouteImport.update({
   path: '/tests',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicJobsDailyContentRoute =
+  ApiPublicJobsDailyContentRouteImport.update({
+    id: '/api/public/jobs/daily-content',
+    path: '/api/public/jobs/daily-content',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -151,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/quiz': typeof AuthenticatedQuizRoute
   '/routines': typeof AuthenticatedRoutinesRoute
   '/tests': typeof AuthenticatedTestsRoute
+  '/api/public/jobs/daily-content': typeof ApiPublicJobsDailyContentRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -172,6 +180,7 @@ export interface FileRoutesByTo {
   '/quiz': typeof AuthenticatedQuizRoute
   '/routines': typeof AuthenticatedRoutinesRoute
   '/tests': typeof AuthenticatedTestsRoute
+  '/api/public/jobs/daily-content': typeof ApiPublicJobsDailyContentRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -195,6 +204,7 @@ export interface FileRoutesById {
   '/_authenticated/quiz': typeof AuthenticatedQuizRoute
   '/_authenticated/routines': typeof AuthenticatedRoutinesRoute
   '/_authenticated/tests': typeof AuthenticatedTestsRoute
+  '/api/public/jobs/daily-content': typeof ApiPublicJobsDailyContentRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -218,6 +228,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/routines'
     | '/tests'
+    | '/api/public/jobs/daily-content'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/routines'
     | '/tests'
+    | '/api/public/jobs/daily-content'
   id:
     | '__root__'
     | '/'
@@ -261,6 +273,7 @@ export interface FileRouteTypes {
     | '/_authenticated/quiz'
     | '/_authenticated/routines'
     | '/_authenticated/tests'
+    | '/api/public/jobs/daily-content'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -274,6 +287,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   TermsRoute: typeof TermsRoute
+  ApiPublicJobsDailyContentRoute: typeof ApiPublicJobsDailyContentRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -418,6 +432,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTestsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/jobs/daily-content': {
+      id: '/api/public/jobs/daily-content'
+      path: '/api/public/jobs/daily-content'
+      fullPath: '/api/public/jobs/daily-content'
+      preLoaderRoute: typeof ApiPublicJobsDailyContentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -461,6 +482,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   TermsRoute: TermsRoute,
+  ApiPublicJobsDailyContentRoute: ApiPublicJobsDailyContentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
