@@ -1,5 +1,3 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { streamText, tool, jsonSchema, stepCountIs, type ModelMessage } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -8,17 +6,10 @@ export type MaxLink = { mode: "daily" | "mock" | "practice"; topic?: string; sub
 export type MaxAction = { title: string; detail: string; link?: MaxLink };
 export type MaxReply = { reply: string; actions: MaxAction[]; error?: string };
 
-const RUN_ID = "X-Lovable-AIG-Run-ID";
-function runIdFetch() {
-  let runId: string | undefined;
-  return async (input: RequestInfo | URL, init?: RequestInit) => {
-    const headers = new Headers(init?.headers);
-    if (runId && !headers.has(RUN_ID)) headers.set(RUN_ID, runId);
-    const res = await fetch(input, { ...init, headers });
-    runId ??= res.headers.get(RUN_ID)?.trim() || undefined;
-    return res;
-  };
-}
+// Gemini via the Lovable connector gateway (user's own Gemini API key).
+// Credentials are injected server-side only; never expose them to the browser.
+const GEMINI_BASE = "https://connector-gateway.lovable.dev/udc_google_ai_studio_gemini/v1beta";
+const GEMINI_MODEL = "gemini-2.5-flash";
 
 // ---- date helpers (India time, matches the database) ----
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -33,46 +24,72 @@ export function resolveDate(input: string | null | undefined, today = istToday()
 export const validTime = (s: string | null | undefined) => (s && /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : null);
 const like = (s: string) => `%${s.trim().replace(/[%_,()]/g, " ")}%`;
 
-const obj = <T,>(properties: Record<string, unknown>) =>
-  jsonSchema<T>({ type: "object", properties: properties as never, required: Object.keys(properties), additionalProperties: false });
-const S = { type: "string" }, NS = { type: ["string", "null"] }, NN = { type: ["number", "null"] };
+const fail = (message: string) => ({ ok: false, message });
 
-function buildTools(db: DB, actions: MaxAction[]) {
+type ToolArgs = Record<string, unknown>;
+type ToolSpec = {
+  name: string;
+  description: string;
+  parameters: { type: "OBJECT"; properties: Record<string, unknown>; required?: string[] };
+  execute: (args: ToolArgs) => Promise<unknown>;
+};
+
+const str = (a: ToolArgs, k: string): string | undefined => {
+  const v = a[k];
+  return typeof v === "string" && v.trim() ? v.trim() : undefined;
+};
+const num = (a: ToolArgs, k: string): number | undefined =>
+  typeof a[k] === "number" && Number.isFinite(a[k] as number) ? (a[k] as number) : undefined;
+
+function buildTools(db: DB, actions: MaxAction[]): ToolSpec[] {
   const today = istToday();
   const dashboard = async () => {
     const { data, error } = await db.rpc("get_dashboard");
     if (error) throw error;
     return data as Record<string, unknown>;
   };
-  const fail = (message: string) => ({ ok: false, message });
+  const emptyParams = { type: "OBJECT" as const, properties: {} };
+  const noArgs = async (fn: () => Promise<unknown>) => fn();
 
-  return {
-    create_task: tool({
+  return [
+    {
+      name: "create_task",
       description: "Create a task for the user. date is 'today', 'tomorrow' or YYYY-MM-DD. Times are 24h HH:MM. If the user gave no time use 09:00.",
-      inputSchema: obj<{ title: string; date: string | null; start_time: string | null; end_time: string | null; category: "study" | "personal" | "other" }>({
-        title: S, date: NS, start_time: NS, end_time: NS, category: { type: "string", enum: ["study", "personal", "other"] },
-      }),
+      parameters: {
+        type: "OBJECT",
+        properties: {
+          title: { type: "STRING" },
+          date: { type: "STRING" },
+          start_time: { type: "STRING" },
+          end_time: { type: "STRING" },
+          category: { type: "STRING", enum: ["study", "personal", "other"] },
+        },
+        required: ["title"],
+      },
       execute: async (a) => {
-        const title = a.title.trim().slice(0, 200);
-        const date = resolveDate(a.date, today);
+        const title = (str(a, "title") ?? "").slice(0, 200);
+        const date = resolveDate(str(a, "date"), today);
         if (!title) return fail("Title is required.");
         if (!date) return fail("Could not understand the date.");
-        const start = validTime(a.start_time) ?? "09:00";
-        let end = validTime(a.end_time);
+        const start = validTime(str(a, "start_time")) ?? "09:00";
+        let end = validTime(str(a, "end_time"));
         if (end && end <= start) end = null;
         const { data: dup } = await db.from("tasks").select("id").eq("scheduled_date", date).eq("status", "pending").ilike("title", title).limit(1);
         if (dup?.length) return { ok: true, duplicate: true, message: "A matching task already exists; nothing was added." };
-        const { error } = await db.from("tasks").insert({ title, scheduled_date: date, start_time: start, end_time: end, category: a.category, source: "ai" });
+        const { error } = await db.from("tasks").insert({ title, scheduled_date: date, start_time: start, end_time: end, category: (str(a, "category") as "study" | "personal" | "other" | undefined) ?? "study", source: "ai" });
         if (error) { console.error(error); return fail("Could not save the task."); }
         const when = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date;
         actions.push({ title: `Added task: ${title}`, detail: `${when}, ${start}${end ? `–${end}` : ""}` });
         return { ok: true, date, start_time: start };
       },
-    }),
-    complete_task: tool({
+    },
+    {
+      name: "complete_task",
       description: "Mark the user's pending task as completed by (part of) its title.",
-      inputSchema: obj<{ title: string }>({ title: S }),
-      execute: async ({ title }) => {
+      parameters: { type: "OBJECT", properties: { title: { type: "STRING" } }, required: ["title"] },
+      execute: async (a) => {
+        const title = str(a, "title");
+        if (!title) return fail("Title is required.");
         const { data } = await db.from("tasks").select("id, title").eq("status", "pending").ilike("title", like(title)).order("scheduled_date").limit(1);
         const t = data?.[0];
         if (!t) return fail("No pending task matches that title.");
@@ -81,12 +98,13 @@ function buildTools(db: DB, actions: MaxAction[]) {
         actions.push({ title: `Completed: ${t.title}`, detail: "Marked as done" });
         return { ok: true };
       },
-    }),
-    create_habit: tool({
+    },
+    {
+      name: "create_habit",
       description: "Create a new daily habit.",
-      inputSchema: obj<{ name: string }>({ name: S }),
-      execute: async ({ name }) => {
-        const n = name.trim().slice(0, 120);
+      parameters: { type: "OBJECT", properties: { name: { type: "STRING" } }, required: ["name"] },
+      execute: async (a) => {
+        const n = (str(a, "name") ?? "").slice(0, 120);
         if (!n) return fail("Name is required.");
         const { data: dup } = await db.from("habits").select("id").eq("active", true).ilike("name", n).limit(1);
         if (dup?.length) return { ok: true, duplicate: true, message: "This habit already exists." };
@@ -95,11 +113,14 @@ function buildTools(db: DB, actions: MaxAction[]) {
         actions.push({ title: `Added habit: ${n}`, detail: "Daily" });
         return { ok: true };
       },
-    }),
-    complete_habit: tool({
+    },
+    {
+      name: "complete_habit",
       description: "Mark one of the user's habits as done for today.",
-      inputSchema: obj<{ name: string }>({ name: S }),
-      execute: async ({ name }) => {
+      parameters: { type: "OBJECT", properties: { name: { type: "STRING" } }, required: ["name"] },
+      execute: async (a) => {
+        const name = str(a, "name");
+        if (!name) return fail("Name is required.");
         const { data } = await db.from("habits").select("id, name").eq("active", true).ilike("name", like(name)).limit(1);
         const h = data?.[0];
         if (!h) return fail("No habit matches that name.");
@@ -108,25 +129,34 @@ function buildTools(db: DB, actions: MaxAction[]) {
         actions.push({ title: `Done today: ${h.name}`, detail: "Habit completed" });
         return { ok: true };
       },
-    }),
-    create_goal: tool({
+    },
+    {
+      name: "create_goal",
       description: "Create a goal. target_value defaults to 100 (percent) when not given. deadline is YYYY-MM-DD or null.",
-      inputSchema: obj<{ title: string; target_value: number | null; unit: string | null; deadline: string | null }>({ title: S, target_value: NN, unit: NS, deadline: NS }),
+      parameters: {
+        type: "OBJECT",
+        properties: { title: { type: "STRING" }, target_value: { type: "NUMBER" }, unit: { type: "STRING" }, deadline: { type: "STRING" } },
+        required: ["title"],
+      },
       execute: async (a) => {
-        const title = a.title.trim().slice(0, 200);
-        const target = a.target_value && a.target_value > 0 ? a.target_value : 100;
+        const title = (str(a, "title") ?? "").slice(0, 200);
+        const target = num(a, "target_value") && (num(a, "target_value") as number) > 0 ? (num(a, "target_value") as number) : 100;
         if (!title) return fail("Title is required.");
-        const deadline = a.deadline ? resolveDate(a.deadline, today) : null;
-        const { error } = await db.from("goals").insert({ title, target_value: target, unit: a.unit?.trim() || (a.target_value ? null : "%"), deadline });
+        const deadline = str(a, "deadline") ? resolveDate(str(a, "deadline"), today) : null;
+        const { error } = await db.from("goals").insert({ title, target_value: target, unit: str(a, "unit") || (num(a, "target_value") ? null : "%"), deadline });
         if (error) return fail("Could not save the goal.");
-        actions.push({ title: `Added goal: ${title}`, detail: `Target ${target}${a.unit ? ` ${a.unit}` : ""}${deadline ? ` by ${deadline}` : ""}` });
+        actions.push({ title: `Added goal: ${title}`, detail: `Target ${target}${str(a, "unit") ? ` ${str(a, "unit")}` : ""}${deadline ? ` by ${deadline}` : ""}` });
         return { ok: true };
       },
-    }),
-    update_goal: tool({
+    },
+    {
+      name: "update_goal",
       description: "Set the current progress value of one of the user's goals.",
-      inputSchema: obj<{ title: string; current_value: number }>({ title: S, current_value: { type: "number" } }),
-      execute: async ({ title, current_value }) => {
+      parameters: { type: "OBJECT", properties: { title: { type: "STRING" }, current_value: { type: "NUMBER" } }, required: ["title", "current_value"] },
+      execute: async (a) => {
+        const title = str(a, "title");
+        const current_value = num(a, "current_value");
+        if (!title || current_value === undefined) return fail("Title and value are required.");
         const { data } = await db.from("goals").select("id, title, target_value").neq("status", "archived").ilike("title", like(title)).limit(1);
         const g = data?.[0];
         if (!g || current_value < 0) return fail("No goal matches that title.");
@@ -135,102 +165,131 @@ function buildTools(db: DB, actions: MaxAction[]) {
         actions.push({ title: `Updated goal: ${g.title}`, detail: `${current_value} / ${g.target_value}` });
         return { ok: true };
       },
-    }),
-    start_study_session: tool({
+    },
+    {
+      name: "start_study_session",
       description: "Start a study timer for the user.",
-      inputSchema: obj<Record<string, never>>({}),
-      execute: async () => {
+      parameters: emptyParams,
+      execute: () => noArgs(async () => {
         const { data: open } = await db.from("study_sessions").select("id").is("ended_at", null).limit(1);
         if (open?.length) return { ok: true, message: "A study session is already running." };
         const { error } = await db.from("study_sessions").insert({ session_type: "study" });
         if (error) return fail("Could not start the session.");
         actions.push({ title: "Study session started", detail: "Stop it from Home when you're done" });
         return { ok: true };
-      },
-    }),
-    end_study_session: tool({
+      }),
+    },
+    {
+      name: "end_study_session",
       description: "Stop the user's running study timer.",
-      inputSchema: obj<Record<string, never>>({}),
-      execute: async () => {
+      parameters: emptyParams,
+      execute: () => noArgs(async () => {
         const { data: open } = await db.from("study_sessions").select("id").is("ended_at", null).limit(1);
         if (!open?.length) return fail("No study session is running.");
         const { data, error } = await db.from("study_sessions").update({ ended_at: new Date().toISOString() }).eq("id", open[0]!.id).select("duration_seconds").single();
         if (error) return fail("Could not stop the session.");
         actions.push({ title: "Study session saved", detail: `${Math.round((data?.duration_seconds ?? 0) / 60)} minutes` });
         return { ok: true, minutes: Math.round((data?.duration_seconds ?? 0) / 60) };
-      },
-    }),
-    get_today_plan: tool({
+      }),
+    },
+    {
+      name: "get_today_plan",
       description: "Read today's tasks, overdue tasks, upcoming tasks, habits, goals and the data-based recommendation. Use before planning the day.",
-      inputSchema: obj<Record<string, never>>({}),
-      execute: async () => {
+      parameters: emptyParams,
+      execute: () => noArgs(async () => {
         const d = await dashboard();
         return { today: d["today"], tasks_today: d["tasks_today"], tasks_overdue: d["tasks_overdue"], tasks_upcoming: d["tasks_upcoming"], habits: d["habits"], goals: d["goals"], recommendation: d["recommendation"], study_today_seconds: d["study_today_seconds"] };
-      },
-    }),
-    get_progress: tool({
+      }),
+    },
+    {
+      name: "get_progress",
       description: "Read the user's progress: study time, streaks, task/habit/goal completion, practice accuracy and recent tests.",
-      inputSchema: obj<Record<string, never>>({}),
-      execute: async () => {
+      parameters: emptyParams,
+      execute: () => noArgs(async () => {
         const d = await dashboard();
         const keys = ["study_week_seconds", "weekly", "streak", "longest_streak", "tasks_week", "habits_week", "goals_summary", "practice", "recent_tests"];
         return Object.fromEntries(keys.map((k) => [k, d[k]]));
-      },
-    }),
-    get_weak_topics: tool({
+      }),
+    },
+    {
+      name: "get_weak_topics",
       description: "Read the user's weakest topics (lowest accuracy, at least 3 attempts) and the recommendation.",
-      inputSchema: obj<Record<string, never>>({}),
-      execute: async () => { const d = await dashboard(); return { weak_topics: d["weak_topics"], recommendation: d["recommendation"] }; },
-    }),
-    generate_practice: tool({
+      parameters: emptyParams,
+      execute: () => noArgs(async () => {
+        const d = await dashboard();
+        return { weak_topics: d["weak_topics"], recommendation: d["recommendation"] };
+      }),
+    },
+    {
+      name: "generate_practice",
       description: "Prepare a practice set from the question bank. topic and subject are names or null; difficulty easy|medium|hard or null; count 1-50.",
-      inputSchema: obj<{ topic: string | null; subject: string | null; difficulty: string | null; count: number | null }>({ topic: NS, subject: NS, difficulty: NS, count: NN }),
+      parameters: {
+        type: "OBJECT",
+        properties: { topic: { type: "STRING" }, subject: { type: "STRING" }, difficulty: { type: "STRING", enum: ["easy", "medium", "hard"] }, count: { type: "NUMBER" } },
+      },
       execute: async (a) => {
-        const count = Math.max(1, Math.min(50, Math.round(a.count ?? 10)));
-        const difficulty = a.difficulty && ["easy", "medium", "hard"].includes(a.difficulty) ? a.difficulty : undefined;
+        const count = Math.max(1, Math.min(50, Math.round(num(a, "count") ?? 10)));
+        const difficulty = str(a, "difficulty");
+        const diff = difficulty && ["easy", "medium", "hard"].includes(difficulty) ? difficulty : undefined;
         let topic: { id: string; name: string } | undefined;
         let subject: { id: string; name: string } | undefined;
-        if (a.topic) topic = (await db.from("topics").select("id, name").ilike("name", like(a.topic)).limit(1)).data?.[0];
-        if (!topic && a.subject) subject = (await db.from("subjects").select("id, name").or(`name.ilike.${like(a.subject)},short_name.ilike.${like(a.subject)}`).limit(1)).data?.[0];
-        if (a.topic && !topic) return fail(`There is no topic called "${a.topic}" in the question bank.`);
+        const topicName = str(a, "topic");
+        const subjectName = str(a, "subject");
+        if (topicName) topic = (await db.from("topics").select("id, name").ilike("name", like(topicName)).limit(1)).data?.[0];
+        if (!topic && subjectName) subject = (await db.from("subjects").select("id, name").or(`name.ilike.${like(subjectName)},short_name.ilike.${like(subjectName)}`).limit(1)).data?.[0];
+        if (topicName && !topic) return fail(`There is no topic called "${topicName}" in the question bank.`);
         let q = db.from("questions").select("id", { count: "exact", head: true });
         if (topic) q = q.eq("topic_id", topic.id);
         if (subject) q = q.eq("subject_id", subject.id);
-        if (difficulty) q = q.eq("difficulty", difficulty);
+        if (diff) q = q.eq("difficulty", diff);
         const { count: available } = await q;
         if (!available) return fail("No questions match that selection yet.");
         const n = Math.min(count, available);
         const name = topic?.name ?? subject?.name ?? "Mixed";
         actions.push({
-          title: `Practice ready: ${name}`, detail: `${n} questions${difficulty ? ` • ${difficulty}` : ""}`,
-          link: { mode: "practice", count: n, ...(topic ? { topic: topic.id } : {}), ...(subject ? { subject: subject.id } : {}), ...(difficulty ? { difficulty } : {}) },
+          title: `Practice ready: ${name}`, detail: `${n} questions${diff ? ` • ${diff}` : ""}`,
+          link: { mode: "practice", count: n, ...(topic ? { topic: topic.id } : {}), ...(subject ? { subject: subject.id } : {}), ...(diff ? { difficulty: diff } : {}) },
         });
         return { ok: true, questions: n, available, note: available < count ? `Only ${available} questions are available.` : undefined };
       },
-    }),
-    generate_quiz: tool({
+    },
+    {
+      name: "generate_quiz",
       description: "Offer the user today's Daily Quiz or the full mock test.",
-      inputSchema: obj<{ kind: "daily" | "mock" }>({ kind: { type: "string", enum: ["daily", "mock"] } }),
-      execute: async ({ kind }) => {
+      parameters: { type: "OBJECT", properties: { kind: { type: "STRING", enum: ["daily", "mock"] } }, required: ["kind"] },
+      execute: async (a) => {
+        const kind = str(a, "kind") === "mock" ? "mock" : "daily";
         actions.push({ title: kind === "mock" ? "Full Mock Test" : "Today's Daily Quiz", detail: "Timed • +2 correct, −0.5 wrong", link: { mode: kind } });
         return { ok: true };
       },
-    }),
-  };
+    },
+  ];
 }
 
-export async function runMax(db: DB, name: string, messages: { role: "user" | "assistant"; content: string }[]): Promise<MaxReply> {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return { reply: "", actions: [], error: "Max isn't configured yet. The AI service key is missing." };
-  const actions: MaxAction[] = [];
-  const provider = createOpenAI({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey,
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    fetch: runIdFetch(),
+async function geminiFetch(body: unknown): Promise<Response> {
+  const gatewayKey = process.env["LOVABLE_API_KEY"];
+  const connKey = process.env["UDC_GOOGLE_AI_STUDIO_GEMINI_API_KEY"];
+  return fetch(`${GEMINI_BASE}/models/${GEMINI_MODEL}:generateContent`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${gatewayKey}`,
+      "X-Connection-Api-Key": connKey ?? "",
+    },
+    body: JSON.stringify(body),
   });
+}
+
+type GeminiPart = { text?: string; functionCall?: { name: string; args?: ToolArgs } };
+type GeminiResponse = { candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[] };
+
+export async function runMax(db: DB, name: string, messages: { role: "user" | "assistant"; content: string }[]): Promise<MaxReply> {
+  if (!process.env["LOVABLE_API_KEY"] || !process.env["UDC_GOOGLE_AI_STUDIO_GEMINI_API_KEY"]) {
+    return { reply: "", actions: [], error: "Max isn't connected yet — the Gemini API key isn't available." };
+  }
+  const actions: MaxAction[] = [];
   const today = istToday();
-  const instructions = `You are Max, the assistant inside Rise OS, a study and productivity app for SSC CGL aspirants.
+  const instructions = `You are Max, the assistant inside RK Study, a study and productivity app for SSC CGL aspirants.
 The student's name is ${name || "the student"}. Today is ${today} (${new Date(`${today}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}, India time).
 Rules:
 - To change anything (tasks, habits, goals, study timer) you MUST call a tool. Never claim something was saved unless the tool returned ok: true. If a tool fails, say so plainly.
@@ -239,28 +298,63 @@ Rules:
 - For practice questions use generate_practice (it uses the verified question bank); for quizzes use generate_quiz.
 - You can explain SSC CGL topics (Quant, Reasoning, English, General Awareness) directly with short worked examples.
 - Be concise and practical. Plain text with short bullet lines; no markdown headings or tables.`;
+
+  const contents: { role: "user" | "model"; parts: { text: string }[] }[] = messages.map((m) => ({
+    role: m.role === "user" ? "user" : "model",
+    parts: [{ text: m.content }],
+  }));
+  const tools = buildTools(db, actions);
+  const body = {
+    systemInstruction: { parts: [{ text: instructions }] },
+    contents,
+    tools: [{ functionDeclarations: tools.map(({ name, description, parameters }) => ({ name, description, parameters })) }],
+    generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+  };
+
   try {
-    const result = streamText({
-      model: provider.responses("openai/gpt-6-astra"),
-      instructions,
-      messages: messages as ModelMessage[],
-      tools: buildTools(db, actions),
-      stopWhen: stepCountIs(8),
-      maxRetries: 0,
-      providerOptions: {
-        openai: { store: false, forceReasoning: true, reasoningEffort: "low", reasoningSummary: "auto", include: ["reasoning.encrypted_content"] },
-      },
-    });
-    const reply = await result.text;
-    return { reply: reply.trim() || (actions.length ? "Done." : "I couldn't come up with an answer. Please try rephrasing."), actions };
+    let lastText = "";
+    for (let step = 0; step < 8; step++) {
+      const res = await geminiFetch(body);
+      if (!res.ok) {
+        const errBody = await res.text();
+        console.error(`[max] Gemini request failed [${res.status}]: ${errBody.slice(0, 500)}`);
+        const error =
+          res.status === 429 ? "Gemini is rate limited right now. Please wait a minute and try again."
+          : res.status === 401 || res.status === 403 ? "Max can't reach Gemini (access denied). Check the Gemini API key connection."
+          : "Max couldn't answer right now. Please try again.";
+        return { reply: "", actions, error };
+      }
+      const data = (await res.json()) as GeminiResponse;
+      const parts = data.candidates?.[0]?.content?.parts ?? [];
+      const text = parts.filter((p) => p.text).map((p) => p.text as string).join("");
+      const calls = parts.filter((p) => p.functionCall).map((p) => p.functionCall as { name: string; args?: ToolArgs });
+      if (text) lastText = text;
+      if (!calls.length) {
+        const blocked = data.candidates?.[0]?.finishReason && data.candidates[0].finishReason !== "STOP" && !lastText;
+        return {
+          reply: blocked ? "Max couldn't answer that one. Please try rephrasing." : (lastText.trim() || (actions.length ? "Done." : "I couldn't come up with an answer. Please try rephrasing.")),
+          actions,
+        };
+      }
+      (body.contents as unknown[]).push({ role: "model", parts: calls.map((c) => ({ functionCall: { name: c.name, args: c.args ?? {} } })) });
+      const responseParts: { functionResponse: { name: string; response: { result: unknown } } }[] = [];
+      for (const c of calls) {
+        const spec = tools.find((t) => t.name === c.name);
+        let result: unknown;
+        try {
+          result = spec ? await spec.execute(c.args ?? {}) : fail("Unknown tool.");
+        } catch (e) {
+          console.error(`[max] tool ${c.name} failed`, e);
+          result = fail("That action failed.");
+        }
+        responseParts.push({ functionResponse: { name: c.name, response: { result: result ?? null } } });
+      }
+      (body.contents as unknown[]).push({ role: "user", parts: responseParts });
+      if (lastText && step >= 7) break;
+    }
+    return { reply: lastText.trim() || (actions.length ? "Done." : "I couldn't come up with an answer. Please try rephrasing."), actions };
   } catch (e) {
     console.error("[max] AI call failed", e);
-    const status = (e as { statusCode?: number })?.statusCode;
-    const error =
-      status === 402 ? "Max has run out of AI credits for this workspace. Add credits to keep chatting."
-      : status === 429 ? "Max is getting a lot of requests. Please wait a minute and try again."
-      : status === 403 ? "Max isn't available for this workspace right now."
-      : "Max couldn't answer right now. Please try again.";
-    return { reply: "", actions, error };
+    return { reply: "", actions, error: "Max couldn't reach the AI service right now. Please try again." };
   }
 }

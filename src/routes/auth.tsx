@@ -71,6 +71,25 @@ function AuthPage() {
     }
   }
 
+  async function signInWithGoogle() {
+    setBusy(true);
+    try {
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: window.location.origin,
+      });
+      if (result.error) {
+        toast.error(result.error instanceof Error ? result.error.message : "Google sign-in failed. Please try again.");
+        setBusy(false);
+        return;
+      }
+      if (result.redirected) return; // browser is heading to Google
+      // session set in-place; onAuthStateChange navigates below
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Google sign-in failed. Please try again.");
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <Link to="/" aria-label="RK Study home" className="mb-8"><Logo /></Link>
@@ -96,6 +115,16 @@ function AuthPage() {
               </div>
               <Button type="submit" className="h-11 w-full" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Log in" : "Sign up"}</Button>
             </form>
+            <div className="my-4 flex items-center gap-3">
+              <span className="h-px flex-1 bg-border" />
+              <span className="text-xs text-muted-foreground">or</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <Button type="button" variant="outline" className="h-11 w-full gap-2.5" disabled={busy} onClick={signInWithGoogle}>
+              <GoogleIcon />
+              Continue with Google
+            </Button>
+            <p className="mt-3 text-center text-xs text-muted-foreground">By continuing you agree to our <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.</p>
             <p className="mt-4 text-center text-sm text-muted-foreground">
               {mode === "login" ? "New to RK Study? " : "Already have an account? "}
               <button className="font-semibold text-primary" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
