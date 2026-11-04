@@ -131,7 +131,7 @@ Reply with ONLY a JSON array of 5 objects with keys subject (short name), topic 
       option_d: String(it.option_d).trim().slice(0, 200),
       correct_answer: letter,
       difficulty,
-      explanation: it.explanation ? String(it.explanation).slice(0, 800) : null,
+      explanation: it.explanation ? String(it.explanation).slice(0, 800) : "",
       source: `Gemini (daily) ${date}`,
     });
   }
