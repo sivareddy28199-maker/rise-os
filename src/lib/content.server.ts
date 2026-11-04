@@ -21,7 +21,7 @@ async function geminiGenerate(prompt: string, grounded: boolean, maxOutputTokens
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: { temperature: 0.5, maxOutputTokens },
   };
-  if (grounded) body.tools = [{ google_search: {} }];
+  if (grounded) body["tools"] = [{ google_search: {} }];
   try {
     const res = await fetch(`${GEMINI_BASE}/models/${GEMINI_MODEL}:generateContent`, {
       method: "POST",
@@ -76,7 +76,7 @@ Reply with ONLY a JSON array of 8 objects with keys title, category, content, ss
       title: String(it.title).slice(0, 200),
       category: CATEGORIES.includes(String(it.category)) ? String(it.category) : "National",
       content: String(it.content).slice(0, 1200),
-      ssc_relevance: it.ssc_relevance ? String(it.ssc_relevance).slice(0, 300) : null,
+      ssc_relevance: it.ssc_relevance ? String(it.ssc_relevance).slice(0, 300) : "",
       date,
       source: "Gemini + Google Search",
     }));
@@ -174,7 +174,7 @@ If the topic is factual (polity, history, GK), the facts must be accurate and ve
   return { topic: pick.name };
 }
 
-export async function generateDailyContent(): Promise<{ ok: boolean; date: string; affairs_added: number; questions_added: number; notes_topic: string | null; error?: string }> {
+export async function generateDailyContent(): Promise<{ ok: boolean; date: string; affairs_added: number; questions_added: number; notes_topic: string | null; error?: string | undefined }> {
   const date = istToday();
   const result = { ok: true, date, affairs_added: 0, questions_added: 0, notes_topic: null as string | null, error: undefined as string | undefined };
 
