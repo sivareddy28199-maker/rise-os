@@ -9,7 +9,7 @@ export type MaxReply = { reply: string; actions: MaxAction[]; error?: string };
 // Gemini via the Lovable connector gateway (user's own Gemini API key).
 // Credentials are injected server-side only; never expose them to the browser.
 const GEMINI_BASE = "https://connector-gateway.lovable.dev/udc_google_ai_studio_gemini/v1beta";
-const GEMINI_MODEL = "gemini-2.5-flash";
+const GEMINI_MODEL = "gemini-3.6-flash";
 
 // ---- date helpers (India time, matches the database) ----
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
