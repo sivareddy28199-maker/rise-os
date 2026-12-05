@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Keep Gemini requests server-only through the linked connector gateway; the connection key is not a provider key.
+- Daily content generation uses database leases and transactional stage completion, with persisted failure pauses, to bound work and avoid duplicates.
+- Google sign-in uses the managed auth helper with a public same-origin return URL, followed by validated session navigation.
+

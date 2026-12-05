@@ -1,9 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle, ChevronRight, Loader2 } from "lucide-react";
 import { maxChat } from "@/lib/max.functions";
+import { contentJobStatus, resumeContentJob } from "@/lib/content.functions";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import type { MaxAction } from "@/lib/max.server";
 import { ChatBubble, ChatComposer, PageHeader } from "@/components/rise/ui";
 
@@ -19,7 +22,10 @@ const KEY = "rise-max-chat";
 
 function Max() {
   const chat = useServerFn(maxChat);
+  const checkJob = useServerFn(contentJobStatus);
+  const resumeJob = useServerFn(resumeContentJob);
   const qc = useQueryClient();
+  const job = useQuery({ queryKey: ["content-job-status"], queryFn: () => checkJob(), staleTime: 60_000 });
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,6 +55,10 @@ function Max() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="MAX" subtitle="Your personal assistant." />
+      {job.data?.paused_reason && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm">
+        <p className="text-destructive">Daily content updates are paused. Check your Gemini connection and quota before resuming.</p>
+        <Button variant="outline" size="sm" onClick={async () => { try { await resumeJob(); await job.refetch(); toast.success("Daily updates will resume on the next scheduled run."); } catch { toast.error("Couldn't resume updates. Please try again."); } }}>Resume daily updates</Button>
+      </div>
       <div className="space-y-3">
         {!msgs.length && (
           <ChatBubble from="ai" time="">

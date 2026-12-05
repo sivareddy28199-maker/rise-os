@@ -78,6 +78,53 @@ export type Database = {
           },
         ]
       }
+      content_job_control: {
+        Row: {
+          lease_token: string | null
+          lease_until: string | null
+          name: string
+          paused_reason: string | null
+          resume_after: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          lease_token?: string | null
+          lease_until?: string | null
+          name: string
+          paused_reason?: string | null
+          resume_after?: string | null
+          updated_at?: string
+        }
+        Update: {
+          lease_token?: string | null
+          lease_until?: string | null
+          name?: string
+          paused_reason?: string | null
+          resume_after?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      content_job_runs: {
+        Row: {
+          run_date: string
+          stages: NonNullable<Json>
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          run_date: string
+          stages?: NonNullable<Json>
+          updated_at?: string
+        }
+        Update: {
+          run_date?: string
+          stages?: NonNullable<Json>
+          updated_at?: string
+        }
+        Relationships: []
+      }
       current_affairs: {
         Row: {
           category: string
@@ -925,6 +972,18 @@ export type Database = {
       check_answer: {
         Args: { p_question_id: string; p_selected: string; p_time?: number }
         Returns: Json
+      }
+      claim_content_job: {
+        Args: { p_date: string; p_token: string }
+        Returns: Json
+      }
+      complete_content_stage: {
+        Args: { p_date: string; p_rows: Json; p_stage: string; p_token: string }
+        Returns: undefined
+      }
+      finish_content_job: {
+        Args: { p_reason?: string; p_resume_after?: string; p_token: string }
+        Returns: undefined
       }
       get_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
       get_mock_questions: {

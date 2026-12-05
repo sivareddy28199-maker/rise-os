@@ -185,8 +185,9 @@ function buildTools(db: DB, actions: MaxAction[]): ToolSpec[] {
       parameters: emptyParams,
       execute: () => noArgs(async () => {
         const { data: open } = await db.from("study_sessions").select("id").is("ended_at", null).limit(1);
-        if (!open?.length) return fail("No study session is running.");
-        const { data, error } = await db.from("study_sessions").update({ ended_at: new Date().toISOString() }).eq("id", open[0]!.id).select("duration_seconds").single();
+        const session = open?.[0];
+        if (!session) return fail("No study session is running.");
+        const { data, error } = await db.from("study_sessions").update({ ended_at: new Date().toISOString() }).eq("id", session.id).select("duration_seconds").single();
         if (error) return fail("Could not stop the session.");
         actions.push({ title: "Study session saved", detail: `${Math.round((data?.duration_seconds ?? 0) / 60)} minutes` });
         return { ok: true, minutes: Math.round((data?.duration_seconds ?? 0) / 60) };
@@ -280,8 +281,8 @@ async function geminiFetch(body: unknown): Promise<Response> {
   });
 }
 
-type GeminiPart = { text?: string; functionCall?: { name: string; args?: ToolArgs } };
-type GeminiResponse = { candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[] };
+type GeminiPart = { text?: string; thought?: boolean; thoughtSignature?: string; functionCall?: { name: string; args?: ToolArgs }; functionResponse?: { name: string; response: { result: unknown } } };
+type GeminiResponse = { promptFeedback?: { blockReason?: string }; candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[] };
 
 export async function runMax(db: DB, name: string, messages: { role: "user" | "assistant"; content: string }[]): Promise<MaxReply> {
   if (!process.env["LOVABLE_API_KEY"] || !process.env["UDC_GOOGLE_AI_STUDIO_GEMINI_API_KEY"]) {
@@ -299,7 +300,7 @@ Rules:
 - You can explain SSC CGL topics (Quant, Reasoning, English, General Awareness) directly with short worked examples.
 - Be concise and practical. Plain text with short bullet lines; no markdown headings or tables.`;
 
-  const contents: { role: "user" | "model"; parts: { text: string }[] }[] = messages.map((m) => ({
+  const contents: { role: "user" | "model"; parts: GeminiPart[] }[] = messages.map((m) => ({
     role: m.role === "user" ? "user" : "model",
     parts: [{ text: m.content }],
   }));
@@ -321,12 +322,17 @@ Rules:
         const error =
           res.status === 429 ? "Gemini is rate limited right now. Please wait a minute and try again."
           : res.status === 401 || res.status === 403 ? "Max can't reach Gemini (access denied). Check the Gemini API key connection."
-          : "Max couldn't answer right now. Please try again.";
+          : res.status === 402 ? "Gemini requires billing or additional quota before Max can answer."
+          : `Max couldn't answer right now (service status ${res.status}). Please try again later.`;
         return { reply: "", actions, error };
       }
       const data = (await res.json()) as GeminiResponse;
-      const parts = data.candidates?.[0]?.content?.parts ?? [];
-      const text = parts.filter((p) => p.text).map((p) => p.text as string).join("");
+      const candidate = data.candidates?.[0];
+      if (data.promptFeedback?.blockReason || (candidate?.finishReason && !["STOP", "MAX_TOKENS"].includes(candidate.finishReason))) {
+        return { reply: "Max cannot answer this request.", actions };
+      }
+      const parts = candidate?.content?.parts ?? [];
+      const text = parts.filter((p) => p.text && !p.thought).map((p) => p.text ?? "").join("");
       const calls = parts.filter((p) => p.functionCall).map((p) => p.functionCall as { name: string; args?: ToolArgs });
       if (text) lastText = text;
       if (!calls.length) {
@@ -336,7 +342,8 @@ Rules:
           actions,
         };
       }
-      (body.contents as unknown[]).push({ role: "model", parts: calls.map((c) => ({ functionCall: { name: c.name, args: c.args ?? {} } })) });
+      if (calls.length > 8) return { reply: "Please ask for fewer actions at a time.", actions };
+      body.contents.push({ role: "model", parts });
       const responseParts: { functionResponse: { name: string; response: { result: unknown } } }[] = [];
       for (const c of calls) {
         const spec = tools.find((t) => t.name === c.name);
@@ -349,7 +356,7 @@ Rules:
         }
         responseParts.push({ functionResponse: { name: c.name, response: { result: result ?? null } } });
       }
-      (body.contents as unknown[]).push({ role: "user", parts: responseParts });
+      body.contents.push({ role: "user", parts: responseParts });
       if (lastText && step >= 7) break;
     }
     return { reply: lastText.trim() || (actions.length ? "Done." : "I couldn't come up with an answer. Please try rephrasing."), actions };

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { z } from "zod";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
@@ -10,130 +10,92 @@ import { Label } from "@/components/ui/label";
 import { Logo, Card } from "@/components/rk/ui";
 
 function GoogleIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-      <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.91a8.78 8.78 0 0 0 2.69-6.62Z" />
-      <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.91-2.26c-.8.54-1.84.86-3.05.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.32A9 9 0 0 0 9 18Z" />
-      <path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.97H.96a9 9 0 0 0 0 8.06l3-2.32Z" />
-      <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A8.99 8.99 0 0 0 .96 4.97l3 2.32C4.67 5.16 6.66 3.58 9 3.58Z" />
-    </svg>
-  );
+  return <svg className="size-5" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.89-1.74 2.98-4.31 2.98-7.36ZM12 22c2.7 0 4.97-.9 6.63-2.41l-3.24-2.51c-.9.6-2.04.95-3.39.95-2.6 0-4.81-1.76-5.6-4.13H3.07v2.58A10 10 0 0 0 12 22ZM6.4 13.9a6 6 0 0 1 0-3.8V7.52H3.07a10 10 0 0 0 0 8.96L6.4 13.9ZM12 5.97c1.47 0 2.79.5 3.82 1.5l2.87-2.87A10 10 0 0 0 3.07 7.52L6.4 10.1c.79-2.37 3-4.13 5.6-4.13Z" /></svg>;
 }
-
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ mode: z.enum(["login", "signup"]).optional() }),
-  head: () => ({
-    meta: [
-      { title: "Log in or sign up — RK Study" },
-      { name: "description", content: "Sign in to RK Study to continue your SSC CGL preparation." },
-      { property: "og:title", content: "Log in — RK Study" },
-      { property: "og:description", content: "Sign in to RK Study to continue your SSC CGL preparation." },
-    ],
-  }),
-  component: AuthPage,
+  head: () => ({ meta: [
+    { title: "Sign in or create an account — RK Study" },
+    { name: "description", content: "Continue your SSC CGL preparation with Google or email and password." },
+    { property: "og:title", content: "Sign in — RK Study" },
+    { property: "og:description", content: "Your study progress, saved securely in one account." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }), component: AuthPage,
 });
-
 function AuthPage() {
   const { mode: m } = Route.useSearch();
   const [mode, setMode] = useState<"login" | "signup">(m ?? "login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const sent = false;
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState<"email" | "google" | null>(null);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
-
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => data.session && navigate({ to: "/home", replace: true }));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => s && navigate({ to: "/home", replace: true }));
-    return () => data.subscription.unsubscribe();
+    let active = true;
+    const goHome = () => { if (active) void navigate({ to: "/home", replace: true }); };
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) goHome();
+    });
+    void supabase.auth.getUser().then(({ data }) => { if (data.user) goHome(); });
+    return () => { active = false; data.subscription.unsubscribe(); };
   }, [navigate]);
-
+  useEffect(() => { setMode(m ?? "login"); setError(""); }, [m]);
   async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
+    e.preventDefault(); if (busy) return;
+    setBusy("email"); setError("");
     try {
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name } } });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin, data: { name: name.trim() } } });
         if (error) throw error;
-        if (!data.session) {
-          const r = await supabase.auth.signInWithPassword({ email, password });
-          if (r.error) throw r.error;
-        }
+        if (!data.session) setError("Your account was created, but sign-in needs confirmation. Please check your email.");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       }
-    } catch (err) {
-      toast.error(err instanceof Error && /already registered/i.test(err.message) ? "An account with this email already exists. Please log in." : err instanceof Error && /invalid/i.test(err.message) ? "Incorrect email or password." : err instanceof Error ? err.message : "Something went wrong. Please try again.");
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "";
+      setError(/already registered/i.test(message) ? "This email already has an account. Please sign in." : /invalid login|invalid credentials/i.test(message) ? "Incorrect email or password. Please try again." : /rate|too many/i.test(message) ? "Too many attempts. Please wait a little and try again." : "We couldn't sign you in. Please check your connection and try again.");
+    } finally { setBusy(null); }
   }
-
   async function signInWithGoogle() {
-    setBusy(true);
+    if (busy) return; setBusy("google"); setError("");
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
-      });
-      if (result.error) {
-        toast.error(result.error instanceof Error ? result.error.message : "Google sign-in failed. Please try again.");
-        setBusy(false);
-        return;
-      }
-      if (result.redirected) return; // browser is heading to Google
-      // session set in-place; onAuthStateChange navigates below
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Google sign-in failed. Please try again.");
-      setBusy(false);
-    }
+      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin, extraParams: { prompt: "select_account" } });
+      if (result.error) { setError("Google sign-in wasn't completed. Please allow the sign-in window and try again."); return; }
+      if (result.redirected) return;
+      const { data, error } = await supabase.auth.getUser();
+      if (error || !data.user) { setError("Google didn't finish signing you in. Please try again."); return; }
+      await navigate({ to: "/home", replace: true });
+    } catch { setError("Google sign-in couldn't connect. Please try again."); }
+    finally { setBusy(null); }
   }
-
-  return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <Link to="/" aria-label="RK Study home" className="mb-8"><Logo /></Link>
-      <Card className="w-full max-w-sm p-6">
-        {sent ? (
-          <div className="text-center">
-            <h1 className="text-xl font-bold">Check your email</h1>
-            <p className="mt-2 text-sm text-muted-foreground">We sent a confirmation link to {email}. Open it to finish creating your account.</p>
-          </div>
-        ) : (
-          <>
-            <h1 className="text-xl font-bold">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{mode === "login" ? "Log in to continue preparing." : "Start your SSC CGL preparation."}</p>
-            <form onSubmit={submit} className="mt-5 space-y-3">
-              {mode === "signup" && (
-                <div className="space-y-1.5"><Label htmlFor="name">Name</Label><Input id="name" required value={name} onChange={(e) => setName(e.target.value)} className="h-11" /></div>
-              )}
-              <div className="space-y-1.5"><Label htmlFor="email">Email</Label><Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" /></div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between"><Label htmlFor="pw">Password</Label>
-                  {mode === "login" && <Link to="/forgot-password" className="text-xs font-semibold text-primary">Forgot password?</Link>}</div>
-                <Input id="pw" type="password" minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
-              </div>
-              <Button type="submit" className="h-11 w-full" disabled={busy}>{busy ? "Please wait..." : mode === "login" ? "Log in" : "Sign up"}</Button>
-            </form>
-            <div className="my-4 flex items-center gap-3">
-              <span className="h-px flex-1 bg-border" />
-              <span className="text-xs text-muted-foreground">or</span>
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            <Button type="button" variant="outline" className="h-11 w-full gap-2.5" disabled={busy} onClick={signInWithGoogle}>
-              <GoogleIcon />
-              Continue with Google
-            </Button>
-            <p className="mt-3 text-center text-xs text-muted-foreground">By continuing you agree to our <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.</p>
-            <p className="mt-4 text-center text-sm text-muted-foreground">
-              {mode === "login" ? "New to RK Study? " : "Already have an account? "}
-              <button className="font-semibold text-primary" onClick={() => setMode(mode === "login" ? "signup" : "login")}>
-                {mode === "login" ? "Sign up" : "Log in"}
-              </button>
-            </p>
-          </>
-        )}
-      </Card>
-    </div>
-  );
+  return <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8">
+    <Link to="/" aria-label="RK Study home" className="mb-6"><Logo /></Link>
+    <Card className="w-full max-w-sm p-6 sm:p-7">
+      <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" aria-label="Account options">
+        <Button variant={mode === "login" ? "secondary" : "ghost"} disabled={!!busy} aria-pressed={mode === "login"} onClick={() => { setMode("login"); setError(""); }}>Sign in</Button>
+        <Button variant={mode === "signup" ? "secondary" : "ghost"} disabled={!!busy} aria-pressed={mode === "signup"} onClick={() => { setMode("signup"); setError(""); }}>Sign up</Button>
+      </div>
+      <h1 className="text-xl font-bold">{mode === "login" ? "Welcome back" : "Your next chapter starts here"}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{mode === "login" ? "Pick up where you left off." : "Create your account and start preparing."}</p>
+      <Button variant="outline" className="mt-6 h-12 w-full gap-3" disabled={!!busy} onClick={signInWithGoogle}>
+        {busy === "google" ? <Loader2 className="size-5 animate-spin" /> : <GoogleIcon />}{busy === "google" ? "Connecting to Google…" : "Continue with Google"}
+      </Button>
+      <div className="my-5 flex items-center gap-3"><span className="h-px flex-1 bg-border" /><span className="text-xs text-muted-foreground">or continue with email</span><span className="h-px flex-1 bg-border" /></div>
+      <form onSubmit={submit} className="space-y-4">
+        {mode === "signup" && <div className="space-y-2"><Label htmlFor="name">Full name</Label><Input id="name" required autoComplete="name" maxLength={120} value={name} onChange={e => setName(e.target.value)} className="h-11" /></div>}
+        <div className="space-y-2"><Label htmlFor="email">Email address</Label><Input id="email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} className="h-11" /></div>
+        <div className="space-y-2"><div className="flex items-center justify-between"><Label htmlFor="pw">Password</Label>{mode === "login" && <Link to="/forgot-password" className="text-xs font-medium text-primary">Forgot password?</Link>}</div>
+          <div className="relative"><Input id="pw" type={showPassword ? "text" : "password"} minLength={6} autoComplete={mode === "login" ? "current-password" : "new-password"} required value={password} onChange={e => setPassword(e.target.value)} className="h-11 pr-12" /><Button type="button" variant="ghost" size="icon" className="absolute right-1 top-0.5 size-10" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}</Button></div>
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <Button type="submit" className="h-11 w-full" disabled={!!busy}>{busy === "email" && <Loader2 className="mr-2 size-4 animate-spin" />}{busy === "email" ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</Button>
+      </form>
+      <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">By continuing, you agree to our <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.</p>
+    </Card>
+    <p className="mt-5 flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4" />Your progress stays with you.</p>
+  </main>;
 }
