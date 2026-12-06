@@ -58,7 +58,7 @@ function Max() {
       {job.data?.paused_reason && <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-sm">
         <p className="text-destructive">Daily content updates are paused. Check your Gemini connection and quota before resuming.</p>
         <Button variant="outline" size="sm" onClick={async () => { try { await resumeJob(); await job.refetch(); toast.success("Daily updates will resume on the next scheduled run."); } catch { toast.error("Couldn't resume updates. Please try again."); } }}>Resume daily updates</Button>
-      </div>
+      </div>}
       <div className="space-y-3">
         {!msgs.length && (
           <ChatBubble from="ai" time="">

@@ -9,7 +9,7 @@ export type MaxReply = { reply: string; actions: MaxAction[]; error?: string };
 // Gemini via the Lovable connector gateway (user's own Gemini API key).
 // Credentials are injected server-side only; never expose them to the browser.
 const GEMINI_BASE = "https://connector-gateway.lovable.dev/udc_google_ai_studio_gemini/v1beta";
-const GEMINI_MODEL = "gemini-3.6-flash";
+const GEMINI_MODELS = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash"] as const;
 
 // ---- date helpers (India time, matches the database) ----
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -270,15 +270,17 @@ function buildTools(db: DB, actions: MaxAction[]): ToolSpec[] {
 async function geminiFetch(body: unknown): Promise<Response> {
   const gatewayKey = process.env["LOVABLE_API_KEY"];
   const connKey = process.env["UDC_GOOGLE_AI_STUDIO_GEMINI_API_KEY"];
-  return fetch(`${GEMINI_BASE}/models/${GEMINI_MODEL}:generateContent`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${gatewayKey}`,
-      "X-Connection-Api-Key": connKey ?? "",
-    },
-    body: JSON.stringify(body),
-  });
+  let res: Response | undefined;
+  // Only a 503 busy reply is retried on another model: generation did not start.
+  for (const model of GEMINI_MODELS) {
+    res = await fetch(`${GEMINI_BASE}/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${gatewayKey}`, "X-Connection-Api-Key": connKey ?? "" },
+      body: JSON.stringify(body),
+    });
+    if (res.status !== 503) return res;
+  }
+  return res!;
 }
 
 type GeminiPart = { text?: string; thought?: boolean; thoughtSignature?: string; functionCall?: { name: string; args?: ToolArgs }; functionResponse?: { name: string; response: { result: unknown } } };
@@ -309,7 +311,7 @@ Rules:
     systemInstruction: { parts: [{ text: instructions }] },
     contents,
     tools: [{ functionDeclarations: tools.map(({ name, description, parameters }) => ({ name, description, parameters })) }],
-    generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+    generationConfig: { maxOutputTokens: 12288, thinkingConfig: { thinkingLevel: "low" } },
   };
 
   try {

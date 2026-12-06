@@ -3,7 +3,7 @@ import { affairsContentSchema, questionContentSchema, notesContentSchema, pauseU
 import type { Json } from "@/integrations/supabase/types";
 
 const BASE = "https://connector-gateway.lovable.dev/udc_google_ai_studio_gemini/v1beta";
-const MODEL = "gemini-3.6-flash";
+const MODELS = ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash"] as const;
 const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 const feeds = ["https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en", "https://news.google.com/rss/search?q=India+government+economy+appointments+awards&hl=en-IN&gl=IN&ceid=IN:en"];
 type Headline = { title: string; url: string; published: string };
@@ -34,10 +34,17 @@ async function generate(prompt: string, budget: number): Promise<unknown> {
   const gatewayKey = process.env["LOVABLE_API_KEY"];
   const key = process.env["UDC_GOOGLE_AI_STUDIO_GEMINI_API_KEY"];
   if (!gatewayKey || !key) throw new Error("gemini_key_missing");
-  const res = await fetch(`${BASE}/models/${MODEL}:generateContent`, {
-    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${gatewayKey}`, "X-Connection-Api-Key": key },
-    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.5, maxOutputTokens: budget, responseMimeType: "application/json" } }),
-  });
+  let res: Response | undefined;
+  // A 503 "high demand" reply means generation did not start, so trying another Gemini Flash model is safe.
+  for (const model of MODELS) {
+    res = await fetch(`${BASE}/models/${model}:generateContent`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${gatewayKey}`, "X-Connection-Api-Key": key },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: budget * 3, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "low" } } }),
+    });
+    if (res.status !== 503) break;
+    console.error(`[daily-content] ${model} busy`);
+  }
+  if (!res) throw new Error("provider_failure_503");
   if (!res.ok) {
     const body = await res.text();
     console.error(`[daily-content] Gemini failed [${res.status}] ${body.slice(0, 500)}`);
@@ -97,8 +104,8 @@ export async function generateDailyContent() {
         const { data: topics, error: topicError } = await supabaseAdmin.from("topics").select("id, name, subject_id, subjects(short_name)").order("name");
         if (topicError) throw topicError;
         if (!topics?.length) throw new Error("no_topics");
-        const selected = topics.filter(t => t.subjects?.short_name !== "GA").slice(0, 30);
-        const raw = await ask(`Create exactly 5 original SSC CGL MCQs across different topics in this list: ${JSON.stringify(selected.map(t => ({ topic_id: t.id, topic: t.name, subject: t.subjects?.short_name })))}. Return ONLY a JSON array. Each object MUST have topic_id (copy exact UUID from list), question, option_a, option_b, option_c, option_d, correct_answer (A/B/C/D), difficulty (easy/medium/hard), explanation (worked calculation or reasoning). At least 2 medium/hard. Each question must be self-contained, with exactly one correct option. Double-check calculations and options. Do not include current affairs or unverified factual questions.`, 4096);
+        const selected = topics.filter(t => t.subjects?.short_name !== "GA").sort(() => Math.random() - 0.5).slice(0, 6);
+        const raw = await ask(`Create exactly 3 original SSC CGL MCQs across different topics in this list: ${JSON.stringify(selected.map(t => ({ topic_id: t.id, topic: t.name, subject: t.subjects?.short_name })))}. Return ONLY a JSON array. Each object MUST have topic_id (copy exact UUID from list), question, option_a, option_b, option_c, option_d, correct_answer (A/B/C/D), difficulty (easy/medium/hard), explanation (worked calculation or reasoning). At least 1 medium/hard. Keep explanations under 60 words. Each question must be self-contained, with exactly one correct option. Double-check calculations and options. Do not include current affairs or unverified factual questions.`, 4096);
         const checked = questionContentSchema.parse(raw);
         const rows = checked.map(q => {
           const topic = topics.find(t => t.id === q.topic_id);
@@ -115,7 +122,7 @@ export async function generateDailyContent() {
       const topic = topics?.[0];
       if (!topic) await complete("notes", []);
       else {
-        const raw = await ask(`Write concise SSC CGL revision notes for ${topic.name}. Return a JSON object: concept (2 sentences), example (worked example), formulas (3-6 strings), mistakes (2-4 strings), revision (3-5 strings), shortcuts (2-4 strings). Use only well-established facts and double-check examples. Keep every array item under 200 characters.`, 3072);
+        const raw = await ask(`Write concise SSC CGL revision notes for ${topic.name}. Return a JSON object: concept (2 sentences), example (one short worked example), formulas (3 strings), mistakes (2 strings), revision (3 strings), shortcuts (2 strings). Use only well-established facts and double-check examples. Keep every array item under 200 characters.`, 3072);
         const notes = notesContentSchema.parse(raw);
         await complete("notes", [{ topic_id: topic.id, notes }]);
         notesTopic = topic.name;
