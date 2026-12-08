@@ -73,7 +73,7 @@ function AuthPage() {
     finally { setBusy(null); }
   }
   return <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8">
-    <Link to="/" aria-label="Rise OS home" className="mb-6"><Logo /></Link>
+    <Link to="/" aria-label="Rise OS home" className="mb-6"><Logo className="h-24 sm:h-28" /></Link>
     <Card className="w-full max-w-sm p-6 sm:p-7">
       <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" aria-label="Account options">
         <Button variant={mode === "login" ? "secondary" : "ghost"} disabled={!!busy} aria-pressed={mode === "login"} onClick={() => { setMode("login"); setError(""); }}>Sign in</Button>

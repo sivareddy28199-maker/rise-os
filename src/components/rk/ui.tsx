@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/rise-os-logo.png.asset.json";
 
 export function Logo({ className }: { className?: string; withText?: boolean }) {
-  return <img src={logoAsset.url} alt="Rise OS" className={cn("h-10 w-auto", className)} />;
+  return <img src={logoAsset.url} alt="Rise OS" className={cn("h-14 w-auto sm:h-16", className)} />;
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {

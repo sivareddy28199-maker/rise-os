@@ -16,13 +16,13 @@ const NAV = [
 ] as const;
 
 export function Brand() {
-  return <img src={logoAsset.url} alt="Rise OS" className="h-9 w-auto" />;
+  return <img src={logoAsset.url} alt="Rise OS" className="h-12 w-auto md:h-16" />;
 }
 
 export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-transparent bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between px-4 md:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4 md:px-8">
         <Link to="/home" aria-label="Rise OS home" className="md:invisible"><Brand /></Link>
         <div className="flex items-center gap-1">
           <button type="button" aria-label="Notifications" onClick={() => toast("No new notifications")} className="relative grid size-10 place-items-center rounded-xl hover:bg-muted">
