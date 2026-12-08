@@ -14,7 +14,7 @@ export function AppShell() {
   return (
     <div className="min-h-dvh md:flex">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar p-4 md:flex">
-        <Link to="/home" className="mb-8 px-2" aria-label="RK Study home"><Logo /></Link>
+        <Link to="/home" className="mb-8 px-2" aria-label="Rise OS home"><Logo /></Link>
         <nav aria-label="Main" className="flex flex-col gap-1">
           {NAV.map(({ to, label, icon: Icon }) => (
             <Link
@@ -27,12 +27,12 @@ export function AppShell() {
             </Link>
           ))}
         </nav>
-        <p className="mt-auto px-2 text-xs text-muted-foreground">Study Smart. Practice Better. Rank Higher.</p>
+        <p className="mt-auto px-2 text-xs text-muted-foreground">Plan. Learn. Achieve.</p>
       </aside>
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-30 flex items-center border-b bg-background/90 px-4 py-3 backdrop-blur md:hidden">
-          <Link to="/home" aria-label="RK Study home"><Logo /></Link>
+          <Link to="/home" aria-label="Rise OS home"><Logo /></Link>
         </header>
         <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 md:px-8 md:pb-12 md:pt-8">
           <Outlet />

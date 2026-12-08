@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, EmptyState, Card } from "@/components/rk/ui";
 
 export const Route = createFileRoute("/_authenticated/current-affairs")({
-  head: () => ({ meta: [{ title: "Articles & Current Affairs — RK Study" }, { name: "description", content: "Daily current affairs and SSC articles." }, { property: "og:title", content: "Articles & Current Affairs — RK Study" }, { property: "og:description", content: "Daily current affairs and SSC articles." }] }),
+  head: () => ({ meta: [{ title: "Articles & Current Affairs — Rise OS" }, { name: "description", content: "Daily current affairs and SSC articles." }, { property: "og:title", content: "Articles & Current Affairs — Rise OS" }, { property: "og:description", content: "Daily current affairs and SSC articles." }] }),
   component: Page,
 });
 

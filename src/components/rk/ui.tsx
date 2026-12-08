@@ -1,20 +1,10 @@
 import type { ReactNode } from "react";
 import { Loader2, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
+import logoAsset from "@/assets/rise-os-logo.png.asset.json";
 
-export function Logo({ className, withText = true }: { className?: string; withText?: boolean }) {
-  return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
-      <span
-        aria-hidden
-        className="relative grid size-9 place-items-center rounded-xl bg-primary font-display text-sm font-bold text-primary-foreground"
-      >
-        RK
-        <span className="absolute -bottom-0.5 left-1/2 h-1 w-5 -translate-x-1/2 rounded-full bg-warning" />
-      </span>
-      {withText && <span className="font-display text-lg font-bold tracking-tight">RK Study</span>}
-    </span>
-  );
+export function Logo({ className }: { className?: string; withText?: boolean }) {
+  return <img src={logoAsset.url} alt="Rise OS" className={cn("h-10 w-auto", className)} />;
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {

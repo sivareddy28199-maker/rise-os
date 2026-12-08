@@ -10,10 +10,10 @@ import { Card, Logo } from "@/components/rk/ui";
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({
     meta: [
-      { title: "Forgot password — RK Study" },
-      { name: "description", content: "Reset your RK Study password." },
-      { property: "og:title", content: "Forgot password — RK Study" },
-      { property: "og:description", content: "Reset your RK Study password." },
+      { title: "Forgot password — Rise OS" },
+      { name: "description", content: "Reset your Rise OS password." },
+      { property: "og:title", content: "Forgot password — Rise OS" },
+      { property: "og:description", content: "Reset your Rise OS password." },
     ],
   }),
   component: Page,
@@ -33,7 +33,7 @@ function Page() {
   }
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center px-4">
-      <Link to="/" className="mb-8" aria-label="RK Study home"><Logo /></Link>
+      <Link to="/" className="mb-8" aria-label="Rise OS home"><Logo /></Link>
       <Card className="w-full max-w-sm p-6">
         <h1 className="text-xl font-bold">Reset your password</h1>
         {sent ? (

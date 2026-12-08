@@ -10,10 +10,10 @@ import { Card, Logo } from "@/components/rk/ui";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Set a new password — RK Study" },
-      { name: "description", content: "Choose a new password for your RK Study account." },
-      { property: "og:title", content: "Set a new password — RK Study" },
-      { property: "og:description", content: "Choose a new password for your RK Study account." },
+      { title: "Set a new password — Rise OS" },
+      { name: "description", content: "Choose a new password for your Rise OS account." },
+      { property: "og:title", content: "Set a new password — Rise OS" },
+      { property: "og:description", content: "Choose a new password for your Rise OS account." },
     ],
   }),
   component: Page,

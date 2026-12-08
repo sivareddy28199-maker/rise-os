@@ -15,9 +15,9 @@ function GoogleIcon() {
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ mode: z.enum(["login", "signup"]).optional() }),
   head: () => ({ meta: [
-    { title: "Sign in or create an account — RK Study" },
+    { title: "Sign in or create an account — Rise OS" },
     { name: "description", content: "Continue your SSC CGL preparation with Google or email and password." },
-    { property: "og:title", content: "Sign in — RK Study" },
+    { property: "og:title", content: "Sign in — Rise OS" },
     { property: "og:description", content: "Your study progress, saved securely in one account." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
@@ -73,7 +73,7 @@ function AuthPage() {
     finally { setBusy(null); }
   }
   return <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 py-8">
-    <Link to="/" aria-label="RK Study home" className="mb-6"><Logo /></Link>
+    <Link to="/" aria-label="Rise OS home" className="mb-6"><Logo /></Link>
     <Card className="w-full max-w-sm p-6 sm:p-7">
       <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1" aria-label="Account options">
         <Button variant={mode === "login" ? "secondary" : "ghost"} disabled={!!busy} aria-pressed={mode === "login"} onClick={() => { setMode("login"); setError(""); }}>Sign in</Button>

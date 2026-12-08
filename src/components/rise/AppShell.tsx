@@ -2,6 +2,7 @@ import { Link, Outlet } from "@tanstack/react-router";
 import { Home, CalendarCheck, BookOpen, BarChart3, Sparkles, Bell, User } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import logoAsset from "@/assets/rise-os-logo.png.asset.json";
 import { useQuery } from "@tanstack/react-query";
 import { dashboardQuery } from "@/services/dashboard";
 import { useRealtimeSync, useLocalDataMigration } from "@/hooks/useRealtimeSync";
@@ -15,11 +16,7 @@ const NAV = [
 ] as const;
 
 export function Brand() {
-  return (
-    <span className="inline-flex items-center gap-1 text-lg font-extrabold tracking-tight">
-      Rise OS <Sparkles className="size-4 fill-primary text-primary" aria-hidden />
-    </span>
-  );
+  return <img src={logoAsset.url} alt="Rise OS" className="h-9 w-auto" />;
 }
 
 export function Header() {
