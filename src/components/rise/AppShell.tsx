@@ -1,4 +1,5 @@
 import { Link, Outlet } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { Home, CalendarCheck, BookOpen, BarChart3, Sparkles, Bell, User } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -15,17 +16,37 @@ const NAV = [
   { to: "/progress", label: "Progress", icon: BarChart3 },
 ] as const;
 
+function useScrollState() {
+  const [s, set] = useState({ scrolled: false, compact: false });
+  useEffect(() => {
+    let last = window.scrollY, raf = 0;
+    const on = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = window.scrollY;
+        const compact = y > 24 && y > last;
+        last = y;
+        set((p) => (p.scrolled === y > 8 && p.compact === compact ? p : { scrolled: y > 8, compact }));
+      });
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => { window.removeEventListener("scroll", on); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+  return s;
+}
+
 export function Brand() {
   return <img src={logoAsset.url} alt="Rise OS" className="h-12 w-auto md:h-16" />;
 }
 
-export function Header() {
+export function Header({ scrolled }: { scrolled: boolean }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-transparent bg-background/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <header className={cn("sticky top-0 z-30 pt-[env(safe-area-inset-top)] transition-[background-color,box-shadow,border-color] duration-200", scrolled ? "glass-strong rounded-none border-x-0 border-t-0" : "border-b border-transparent")}>
       <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between px-4 md:px-8">
         <Link to="/home" aria-label="Rise OS home" className="md:invisible"><Brand /></Link>
         <div className="flex items-center gap-1">
-          <button type="button" aria-label="Notifications" onClick={() => toast("No new notifications")} className="relative grid size-10 place-items-center rounded-xl hover:bg-muted">
+          <button type="button" aria-label="Notifications" onClick={() => toast("No new notifications")} className="relative grid size-10 place-items-center rounded-xl hover:bg-foreground/5">
             <Bell className="size-5" />
             <span className="absolute right-2.5 top-2.5 size-2 rounded-full bg-tone-rose ring-2 ring-background" />
           </button>
@@ -40,13 +61,13 @@ export function Header() {
 
 export function DesktopSidebar() {
   return (
-    <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r bg-sidebar p-4 md:flex">
+    <aside className="glass sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] w-60 shrink-0 flex-col rounded-[28px] p-4 md:flex">
       <Link to="/home" className="mb-8 px-3 pt-2"><Brand /></Link>
       <nav aria-label="Main" className="flex flex-col gap-1">
         {[...NAV, { to: "/profile", label: "Profile", icon: User } as const].map(({ to, label, icon: Icon }) => (
           <Link key={to} to={to}
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
-            activeProps={{ className: "!bg-sidebar-accent !text-sidebar-accent-foreground" }}>
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-muted-foreground transition hover:bg-foreground/5 hover:text-foreground"
+            activeProps={{ className: "glass-lens !text-primary" }}>
             <Icon className="size-5" aria-hidden />{label === "Max" ? "Max AI" : label}
           </Link>
         ))}
@@ -56,26 +77,26 @@ export function DesktopSidebar() {
   );
 }
 
-export function MobileBottomNav() {
+export function MobileBottomNav({ compact }: { compact: boolean }) {
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-50 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-center px-2">
+    <nav aria-label="Main" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 md:hidden">
+      <div className={cn("glass mx-auto grid max-w-md grid-cols-5 items-center rounded-full px-1.5 transition-[height] duration-200 ease-[cubic-bezier(.2,.8,.2,1)]", compact ? "h-14" : "h-16")}>
         {NAV.map(({ to, label, icon: Icon }) =>
           to === "/max" ? (
             <Link key={to} to={to} aria-label="Max AI assistant" className="flex justify-center">
               {({ isActive }) => (
-                <span className={cn("-mt-7 grid size-14 place-items-center rounded-full text-primary-foreground shadow-[0_10px_24px_-8px_var(--tone-violet)] ring-4 ring-background transition active:scale-95", isActive && "ring-secondary")} style={{ background: "var(--gradient-ai)" }}>
-                  <span className="flex flex-col items-center leading-none"><Sparkles className="size-5" aria-hidden /><span className="mt-0.5 text-[10px] font-bold">AI</span></span>
+                <span className={cn("grid size-12 place-items-center rounded-full text-primary-foreground shadow-[0_8px_20px_-8px_var(--tone-violet)] ring-2 transition active:scale-95", isActive ? "ring-primary/40" : "ring-white/30")} style={{ background: "var(--gradient-ai)" }}>
+                  <Sparkles className="size-5" aria-hidden />
                 </span>
               )}
             </Link>
           ) : (
-            <Link key={to} to={to} className="flex flex-col items-center gap-0.5 text-[11px] font-semibold text-muted-foreground">
+            <Link key={to} to={to} aria-label={label} className="flex justify-center">
               {({ isActive }) => (
-                <>
-                  <span className={cn("grid h-7 w-12 place-items-center rounded-full transition", isActive && "bg-secondary text-primary")}><Icon className="size-5" aria-hidden /></span>
-                  <span className={cn(isActive && "text-primary")}>{label}</span>
-                </>
+                <span className={cn("flex min-h-12 min-w-14 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-[11px] font-semibold transition-all duration-200", isActive ? "glass-lens text-primary" : "text-muted-foreground")}>
+                  <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
+                  {!compact && <span>{label}</span>}
+                </span>
               )}
             </Link>
           ),
@@ -89,16 +110,18 @@ export function AppShell() {
   const { data } = useQuery(dashboardQuery);
   useRealtimeSync();
   useLocalDataMigration(data?.profile?.local_data_migrated);
+  const { scrolled, compact } = useScrollState();
   return (
-    <div className="min-h-dvh overflow-x-hidden md:flex">
+    <div className="min-h-dvh overflow-x-clip md:flex">
+      <div aria-hidden className="ambient-bg" />
       <DesktopSidebar />
       <div className="min-w-0 flex-1">
-        <Header />
-        <main className="mx-auto w-full max-w-4xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-12 md:pt-4">
+        <Header scrolled={scrolled} />
+        <main className="mx-auto w-full max-w-4xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-12 md:pt-4">
           <Outlet />
         </main>
       </div>
-      <MobileBottomNav />
+      <MobileBottomNav compact={compact} />
     </div>
   );
 }

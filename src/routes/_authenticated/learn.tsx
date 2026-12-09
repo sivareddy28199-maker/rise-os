@@ -48,6 +48,7 @@ function Learn() {
     { label: "Practice Questions", icon: PenSquare, t: "violet", onClick: () => setPractice({ open: true }) },
     { label: "Take a Quiz", icon: ClipboardCheck, t: "rose", onClick: () => nav({ to: "/quiz", search: { mode: "daily" } }) },
     { label: "My Notes", icon: NotebookPen, t: "blue", onClick: () => setNotesOpen(true) },
+    { label: "Current Affairs", icon: Newspaper, t: "orange", onClick: () => nav({ to: "/current-affairs" }) },
     { label: "Revision", icon: RotateCcw, t: "mint", onClick: () => (weak ? nav({ to: "/quiz", search: { mode: "practice", topic: weak.topic_id, count: 15 } }) : setPractice({ open: true })) },
   ];
 

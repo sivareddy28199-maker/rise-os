@@ -8,10 +8,10 @@ import { Card, ProgressBar } from "@/components/rk/ui";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Rise OS — Your SSC CGL Preparation, Simplified" },
-      { name: "description", content: "Learn, practise, take SSC CGL Tier-I mock tests, follow daily current affairs and track your progress with Rise OS." },
-      { property: "og:title", content: "Rise OS — Your SSC CGL Preparation, Simplified" },
-      { property: "og:description", content: "Learn. Practice. Test. Analyze. Improve. SSC CGL preparation in one focused app." },
+      { title: "Rise OS — Your Personal Command Center" },
+      { name: "description", content: "Plan your day, build habits, reach goals and study smarter with Rise OS." },
+      { property: "og:title", content: "Rise OS — Your Personal Command Center" },
+      { property: "og:description", content: "Tasks, habits, goals, study and an AI assistant in one calm app." },
     ],
   }),
   component: Landing,
@@ -19,15 +19,15 @@ export const Route = createFileRoute("/")({
 
 const FEATURES = [
   { icon: BookOpen, title: "Practice", text: "Topic-wise questions for Quant, Reasoning, English and GA, each with a clear explanation." },
-  { icon: ClipboardList, title: "Mock Tests", text: "Tier-I style tests with a timer, question palette, mark for review and +2 / −0.5 scoring." },
-  { icon: Newspaper, title: "Articles & Current Affairs", text: "Daily current affairs with SSC relevance, strategy articles and a daily CA quiz." },
+  { icon: ClipboardList, title: "Mock Tests", text: "Full-length tests with a timer, question palette, mark for review and +2 / −0.5 scoring." },
+  { icon: Newspaper, title: "Articles & Current Affairs", text: "Daily current affairs with short explainers and a quick quiz." },
   { icon: BarChart3, title: "Analytics", text: "Accuracy, streaks and subject-wise scores that show where you're losing marks." },
   { icon: RotateCcw, title: "Revision", text: "Bookmark tough questions and revise your weak topics before the exam." },
   { icon: Target, title: "Daily Targets", text: "A clear daily goal for each subject keeps you consistent." },
 ] as const;
 
 const FAQ = [
-  ["Is Rise OS only for SSC CGL?", "It's built around the SSC CGL Tier-I pattern, but the practice also helps with other SSC and government exams."],
+  ["Is Rise OS only for exam prep?", "No. It brings together daily tasks, habits, goals, study and Max, your AI assistant, so you can run your whole day from one place."],
   ["How is the mock test scored?", "+2 for each correct answer, −0.50 for each wrong answer and 0 for an unanswered question, just like Tier-I."],
   ["Do I need to pay?", "You can sign up and start practising for free."],
   ["Can I use it on my phone?", "Yes. Rise OS is designed for phones first and works on tablets and laptops too."],
@@ -41,7 +41,7 @@ function Landing() {
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 md:grid-cols-2 md:py-24">
           <div>
             <p className="text-sm font-bold uppercase tracking-widest text-primary">Rise OS</p>
-            <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl">Your SSC CGL Preparation, Simplified.</h1>
+            <h1 className="mt-3 text-4xl font-bold leading-tight sm:text-5xl">Your personal command center.</h1>
             <p className="mt-4 text-lg text-muted-foreground">Learn. Practice. Test. Analyze. Improve.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg"><Link to="/auth" search={{ mode: "signup" }}>Start Preparing</Link></Button>

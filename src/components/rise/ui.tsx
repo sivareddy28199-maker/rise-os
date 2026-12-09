@@ -20,6 +20,10 @@ export function Card({ className, children, as: As = "div" }: { className?: stri
   return <As className={cn("rounded-2xl border bg-card p-4 shadow-[0_1px_2px_oklch(0.3_0.05_265/0.04),0_4px_14px_oklch(0.3_0.05_265/0.04)]", className)}>{children}</As>;
 }
 
+export function GlassPanel({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={cn("glass rounded-[28px] p-4", className)}>{children}</div>;
+}
+
 export function IconTile({ icon: Icon, t = "blue", size = "md", className }: { icon: LucideIcon; t?: Tone; size?: "sm" | "md" | "lg"; className?: string }) {
   const s = size === "sm" ? "size-8 rounded-lg" : size === "lg" ? "size-11 rounded-2xl" : "size-9 rounded-xl";
   const i = size === "sm" ? "size-4" : size === "lg" ? "size-5.5" : "size-[18px]";
@@ -30,7 +34,7 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
       <div className="min-w-0">
-        <h1 className="truncate text-[26px] font-extrabold leading-tight tracking-tight sm:text-3xl">{title}</h1>
+        <h1 className="truncate text-[26px] font-bold leading-tight tracking-tight sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {right}
@@ -86,7 +90,7 @@ export function ProgressCard({ label, value, sub, pct, t }: { label: string; val
     <Card className="flex items-center justify-between gap-2 p-3.5">
       <div className="min-w-0">
         <p className={cn("text-xs font-semibold", TONE[t].text)}>{label}</p>
-        <p className="mt-0.5 text-lg font-extrabold leading-tight">{value}</p>
+        <p className="mt-0.5 text-lg font-bold leading-tight">{value}</p>
         <p className="text-xs text-muted-foreground">{sub}</p>
       </div>
       <ProgressRing value={pct} t={t} size={48} />
@@ -108,10 +112,10 @@ export function SecondaryButton({ className, children, ...p }: ButtonHTMLAttribu
 
 export function SegmentedTabs<T extends string>({ tabs, value, onChange, className }: { tabs: readonly T[]; value: T; onChange: (v: T) => void; className?: string }) {
   return (
-    <div role="tablist" className={cn("flex gap-1 overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:none]", className)}>
+    <div role="tablist" className={cn("glass flex gap-1 overflow-x-auto rounded-full p-1 shadow-none [scrollbar-width:none]", className)}>
       {tabs.map((t) => (
         <button key={t} role="tab" type="button" aria-selected={value === t} onClick={() => onChange(t)}
-          className={cn("min-w-0 flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition", value === t && "bg-card text-primary shadow-sm")}>
+          className={cn("min-h-9 min-w-0 flex-1 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold text-muted-foreground transition", value === t && "bg-card text-primary shadow-sm ring-1 ring-border")}>
           {t}
         </button>
       ))}

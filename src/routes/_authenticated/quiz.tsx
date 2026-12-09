@@ -27,7 +27,7 @@ export const Route = createFileRoute("/_authenticated/quiz")({
 
 const INFO: Record<string, { title: string; text: string }> = {
   daily: { title: "Daily Quiz", text: "A short balanced quiz across all four subjects, weighted toward your weak topics." },
-  mock: { title: "Full Mock Test", text: "SSC CGL Tier-I style: 4 sections, 60 minutes." },
+  mock: { title: "Full Mock Test", text: "4 sections, 100 questions, 60 minutes." },
   practice: { title: "Practice", text: "Questions from your chosen subject, topic and difficulty." },
 };
 

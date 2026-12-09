@@ -16,7 +16,7 @@ export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ mode: z.enum(["login", "signup"]).optional() }),
   head: () => ({ meta: [
     { title: "Sign in or create an account — Rise OS" },
-    { name: "description", content: "Continue your SSC CGL preparation with Google or email and password." },
+    { name: "description", content: "Sign in to Rise OS with Google or email and password." },
     { property: "og:title", content: "Sign in — Rise OS" },
     { property: "og:description", content: "Your study progress, saved securely in one account." },
     { property: "og:type", content: "website" },

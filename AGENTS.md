@@ -13,3 +13,7 @@
 - Daily content generation uses database leases and transactional stage completion, with persisted failure pauses, to bound work and avoid duplicates.
 - Google sign-in uses the managed auth helper with a public same-origin return URL, followed by validated session navigation.
 
+
+## Visual system
+- Liquid Glass: use the `glass`/`glass-strong`/`glass-lens` utilities in src/styles.css only on floating chrome (dock, top bar, sidebar, tab tracks, sheets); keep lists, forms, reading and charts on solid `bg-card`. Why: legibility and blur cost on mid-range phones.
+- `/practice` and `/tests` only redirect to `/learn`; `/quiz` is the single question engine. Why: avoid duplicate pathways.

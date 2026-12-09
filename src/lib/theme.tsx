@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 export type ThemePref = "light" | "dark" | "system";
-const KEY = "rk-theme";
+const KEY = "rise-theme";
+const OLD_KEY = "rk-theme";
 
 const Ctx = createContext<{ theme: ThemePref; setTheme: (t: ThemePref) => void }>({
   theme: "system",
@@ -13,12 +14,12 @@ function apply(t: ThemePref) {
   document.documentElement.classList.toggle("dark", dark);
 }
 
-export const themeInitScript = `(function(){try{var t=localStorage.getItem('${KEY}')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;
+export const themeInitScript = `(function(){try{var t=localStorage.getItem('${KEY}')||localStorage.getItem('${OLD_KEY}')||'system';var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark')}catch(e){}})()`;
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemePref>("system");
   useEffect(() => {
-    const saved = (localStorage.getItem(KEY) as ThemePref) || "system";
+    const saved = ((localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY)) as ThemePref | null) || "system";
     setThemeState(saved);
     apply(saved);
     const mq = window.matchMedia("(prefers-color-scheme: dark)");

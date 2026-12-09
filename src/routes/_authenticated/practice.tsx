@@ -1,16 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader, EmptyState } from "@/components/rk/ui";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// Old path kept so saved links land on the working Learn hub.
 export const Route = createFileRoute("/_authenticated/practice")({
-  head: () => ({ meta: [{ title: "Practice — Rise OS" }, { name: "description", content: "Topic-wise practice for all four subjects." }, { property: "og:title", content: "Practice — Rise OS" }, { property: "og:description", content: "Topic-wise practice for all four subjects." }] }),
-  component: Page,
+  beforeLoad: () => { throw redirect({ to: "/learn", replace: true }); },
 });
-
-function Page() {
-  return (
-    <div>
-      <PageHeader title="Practice" subtitle="Topic-wise practice for all four subjects." />
-      <EmptyState title="This section is being built" text="It will be available in the next update." />
-    </div>
-  );
-}

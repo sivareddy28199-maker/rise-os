@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PageHeader, EmptyState, Card } from "@/components/rk/ui";
 
 export const Route = createFileRoute("/_authenticated/current-affairs")({
-  head: () => ({ meta: [{ title: "Articles & Current Affairs — Rise OS" }, { name: "description", content: "Daily current affairs and SSC articles." }, { property: "og:title", content: "Articles & Current Affairs — Rise OS" }, { property: "og:description", content: "Daily current affairs and SSC articles." }] }),
+  head: () => ({ meta: [{ title: "Articles & Current Affairs — Rise OS" }, { name: "description", content: "Daily current affairs and short explainers." }, { property: "og:title", content: "Articles & Current Affairs — Rise OS" }, { property: "og:description", content: "Daily current affairs and short explainers." }] }),
   component: Page,
 });
 
@@ -28,7 +28,7 @@ function Page() {
           <p className="text-xs font-semibold text-primary">{a.category} • {a.date}</p>
           <h2 className="mt-1 font-bold">{a.title}</h2>
           <p className="mt-1 text-sm">{a.content}</p>
-          {a.ssc_relevance && <p className="mt-2 text-xs text-muted-foreground">SSC focus: {a.ssc_relevance}</p>}
+          {a.ssc_relevance && <p className="mt-2 text-xs text-muted-foreground">Why it matters: {a.ssc_relevance}</p>}
           {a.source?.startsWith("https://") && <a href={a.source} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-primary">Read source</a>}
         </Card>
       ))}
